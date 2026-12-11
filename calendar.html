@@ -36,6 +36,7 @@ h1{margin:18px 0 0;font-size:42px;line-height:.92}
 .controls{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px}
 .pill{height:38px;padding:0 14px;border-radius:999px;background:var(--chip);color:#fff;display:flex;align-items:center;gap:7px;text-transform:uppercase;position:relative}
 .pill input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pill.icon{width:38px;padding:0;justify-content:center}
 .pill.back{background:none;color:var(--teal);padding:0 6px}
 .days{display:grid;gap:0 40px}
 .day h2{margin:22px 0 2px;display:flex;align-items:baseline;gap:8px;font-size:26px;line-height:1}
@@ -95,6 +96,7 @@ h1{font-size:64px}
 <div class="controls">
 <button class="pill" id="sportBtn" aria-haspopup="dialog"><span id="sportLbl">All sports</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <label class="pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Pick a date<input type="date" id="datePick" aria-label="Pick a date"></label>
+<button class="pill icon" id="prevDay" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="pill" id="nextDay">Next day<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
 <button class="pill back" id="backBtn" hidden>Back to today</button>
 </div>
 
@@ -133,8 +135,6 @@ function nzKey(d){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'nume
 function fmt(ms,o){o.timeZone=TZ;return new Intl.DateTimeFormat('en-NZ',o).format(new Date(ms))}
 function addDays(k,n){var d=new Date(k+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function tl(ms){return fmt(ms,{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s/g,'').toLowerCase().replace(':00','')}
-function titleOf(raw){raw=String(raw||'Game').replace(/\s*\(.*?\)\s*/g,' ').trim();var parts=raw.split(/\s*[|–—]\s*|\s+-\s+/).map(function(p){return p.trim()}).filter(Boolean);var m=parts.filter(function(p){return /\sv(s)?\.?\s/i.test(' '+p+' ')})[0];return m||parts[0]||raw}
-function placeOf(loc){if(!loc)return'';var p=loc.split(',').map(function(x){return x.trim()}).filter(function(x){return x&&!/\sv(s)?\.?\s/i.test(' '+x+' ')});if(p.length>1&&/^(australia|new zealand|nz|fiji|aotearoa)$/i.test(p[p.length-1]))p.pop();return (p[p.length-1]||'').replace(/\s+(NSW|QLD|VIC|SA|WA|TAS|ACT|NT)$/,'')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
 var today=nzKey(new Date()), start=today, picked=null, chosen=[], cache={};
@@ -153,6 +153,9 @@ function label(){$('sportLbl').textContent=chosen.length?SPORTS.filter(function(
 var dp=$('datePick');dp.value=today;
 dp.onchange=function(){if(!dp.value)return;start=dp.value;$('backBtn').hidden=start===today;load()};
 dp.onclick=function(){try{dp.showPicker()}catch(e){}};
+function go(k){start=k;dp.value=k;$('backBtn').hidden=k===today;load();window.scrollTo({top:0,behavior:'smooth'})}
+$('nextDay').onclick=function(){go(addDays(start,1))};
+$('prevDay').onclick=function(){go(addDays(start,-1))};
 $('backBtn').onclick=function(){start=today;dp.value=today;$('backBtn').hidden=true;load()};
 
 function heading(k,i){
@@ -184,16 +187,16 @@ Promise.all(CALS.map(function(c){
 var u='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c[2]+'@group.calendar.google.com')+'/events?key='+KEY+'&singleEvents=true&orderBy=startTime&maxResults=250&timeMin='+encodeURIComponent(from)+'&timeMax='+encodeURIComponent(to);
 return fetch(u).then(function(r){return r.ok?r.json():{items:[]}}).then(function(j){return (j.items||[]).map(function(it){
 var raw=(it.summary||'Game').trim(), allDay=!!(it.start&&it.start.date), s, en, days=[], time;
-var title=titleOf(raw);
+var title=raw.replace(/\s*\(.*?\)\s*/g,' ').split(/\s+[–—|-]\s+|\s+\|\s*/)[0].trim();
 var loc=(it.location||'').split(',');
 if(allDay){var d=it.start.date, end=(it.end&&it.end.date)||addDays(d,1);while(d<end&&days.length<60){days.push(d);d=addDays(d,1)}
 var m=raw.match(/starts?\s+(\d{1,2}(?::\d{2})?\s*[ap]m)/i);time=m?m[1].replace(/\s/g,'').toLowerCase().replace(':00',''):'All day';s=0;en=0}
 else{s=Date.parse(it.start.dateTime);en=Date.parse((it.end&&it.end.dateTime)||it.start.dateTime);days=[nzKey(new Date(s))];time=tl(s)}
-return{id:it.id,cal:c[0],sport:c[0]==='more'?'Sport':c[1],title:title||raw,place:placeOf(it.location),allDay:allDay,start:s,end:en,days:days,time:time,
+return{id:it.id,cal:c[0],sport:c[0]==='more'?'Sport':c[1],title:title||raw,place:it.location?loc[loc.length-1].trim():'',allDay:allDay,start:s,end:en,days:days,time:time,
 sortKey:allDay?(time==='All day'?'z':time):'a'+s}})}).catch(function(){return[]})
 })).then(function(all){
 var seen={};
-events=[].concat.apply([],all).filter(function(e){var k=e.title+e.days[0]+e.time;if(seen[k])return false;seen[k]=1;return true});
+events=[].concat.apply([],all).filter(function(e){var k=e.title.split(':').pop().toLowerCase().replace(/[^a-z]/g,'')+e.days[0]+e.time;if(seen[k])return false;seen[k]=1;return true});
 events.forEach(function(e){if(e.allDay&&e.time!=='All day'){var m=e.time.match(/(\d+)(?::(\d+))?(am|pm)/);if(m){var h=+m[1]%12+(m[3]==='pm'?12:0);e.mins=h*60+(+m[2]||0)}}else if(!e.allDay){e.mins=+fmt(e.start,{hour:'numeric',hour12:false}).replace(/\D/g,'')%24*60+(+fmt(e.start,{minute:'2-digit'}))}});
 events.sort(function(a,b){var x=a.mins==null?9999:a.mins, y=b.mins==null?9999:b.mins;return x-y});
 cache[ck]=events;loading=false;render()});

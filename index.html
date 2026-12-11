@@ -147,8 +147,6 @@ var daysEl=document.getElementById('days'), listEl=document.getElementById('list
 function nzKey(d){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
 function fmt(d,o){o.timeZone=TZ;return new Intl.DateTimeFormat('en-NZ',o).format(d)}
 function timeLabel(d){var h=fmt(d,{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s/g,'').toLowerCase();return h.replace(':00','')}
-function titleOf(raw){raw=String(raw||'Game').replace(/\s*\(.*?\)\s*/g,' ').trim();var parts=raw.split(/\s*[|–—]\s*|\s+-\s+/).map(function(p){return p.trim()}).filter(Boolean);var m=parts.filter(function(p){return /\sv(s)?\.?\s/i.test(' '+p+' ')})[0];return m||parts[0]||raw}
-function placeOf(loc){if(!loc)return'';var p=loc.split(',').map(function(x){return x.trim()}).filter(function(x){return x&&!/\sv(s)?\.?\s/i.test(' '+x+' ')});if(p.length>1&&/^(australia|new zealand|nz|fiji|aotearoa)$/i.test(p[p.length-1]))p.pop();return (p[p.length-1]||'').replace(/\s+(NSW|QLD|VIC|SA|WA|TAS|ACT|NT)$/,'')}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function place(loc){if(!loc)return'';var p=loc.split(',');return p[p.length-1].trim()}
 
@@ -180,10 +178,10 @@ return fetch(u).then(function(r){return r.ok?r.json():{items:[]}}).then(function
 var allDay=!!(it.start&&it.start.date), s, e, day;
 if(allDay){day=it.start.date;s=Date.parse(it.start.date+'T00:00:00+13:00');e=s+86400000}
 else{s=Date.parse(it.start.dateTime);e=Date.parse(it.end&&it.end.dateTime||it.start.dateTime)+0;day=nzKey(new Date(s))}
-return{title:titleOf(it.summary),sport:c[0],place:placeOf(it.location),allDay:allDay,start:s,end:e,day:day}})}).catch(function(){return[]})
+return{title:(it.summary||'').replace(/\s+[–-]\s+.*$/,'').trim()||'Game',sport:c[0],place:place(it.location),allDay:allDay,start:s,end:e,day:day}})}).catch(function(){return[]})
 })).then(function(all){
 events=[].concat.apply([],all).sort(function(a,b){return (a.allDay?0:1)-(b.allDay?0:1)||a.start-b.start});
-var seen={};events=events.filter(function(e){var k=e.day+e.title+e.start;if(seen[k])return false;seen[k]=1;return true});
+var seen={};events=events.filter(function(e){var k=e.day+e.title.split(':').pop().toLowerCase().replace(/[^a-z]/g,'')+e.start;if(seen[k])return false;seen[k]=1;return true});
 render()});
 })();
 </script>
