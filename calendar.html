@@ -133,6 +133,8 @@ function nzKey(d){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'nume
 function fmt(ms,o){o.timeZone=TZ;return new Intl.DateTimeFormat('en-NZ',o).format(new Date(ms))}
 function addDays(k,n){var d=new Date(k+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function tl(ms){return fmt(ms,{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s/g,'').toLowerCase().replace(':00','')}
+function titleOf(raw){raw=String(raw||'Game').replace(/\s*\(.*?\)\s*/g,' ').trim();var parts=raw.split(/\s*[|–—]\s*|\s+-\s+/).map(function(p){return p.trim()}).filter(Boolean);var m=parts.filter(function(p){return /\sv(s)?\.?\s/i.test(' '+p+' ')})[0];return m||parts[0]||raw}
+function placeOf(loc){if(!loc)return'';var p=loc.split(',').map(function(x){return x.trim()}).filter(function(x){return x&&!/\sv(s)?\.?\s/i.test(' '+x+' ')});if(p.length>1&&/^(australia|new zealand|nz|fiji|aotearoa)$/i.test(p[p.length-1]))p.pop();return (p[p.length-1]||'').replace(/\s+(NSW|QLD|VIC|SA|WA|TAS|ACT|NT)$/,'')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
 var today=nzKey(new Date()), start=today, picked=null, chosen=[], cache={};
@@ -182,12 +184,12 @@ Promise.all(CALS.map(function(c){
 var u='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c[2]+'@group.calendar.google.com')+'/events?key='+KEY+'&singleEvents=true&orderBy=startTime&maxResults=250&timeMin='+encodeURIComponent(from)+'&timeMax='+encodeURIComponent(to);
 return fetch(u).then(function(r){return r.ok?r.json():{items:[]}}).then(function(j){return (j.items||[]).map(function(it){
 var raw=(it.summary||'Game').trim(), allDay=!!(it.start&&it.start.date), s, en, days=[], time;
-var title=raw.replace(/\s*\(.*?\)\s*/g,' ').split(/\s+[–—|-]\s+|\s+\|\s*/)[0].trim();
+var title=titleOf(raw);
 var loc=(it.location||'').split(',');
 if(allDay){var d=it.start.date, end=(it.end&&it.end.date)||addDays(d,1);while(d<end&&days.length<60){days.push(d);d=addDays(d,1)}
 var m=raw.match(/starts?\s+(\d{1,2}(?::\d{2})?\s*[ap]m)/i);time=m?m[1].replace(/\s/g,'').toLowerCase().replace(':00',''):'All day';s=0;en=0}
 else{s=Date.parse(it.start.dateTime);en=Date.parse((it.end&&it.end.dateTime)||it.start.dateTime);days=[nzKey(new Date(s))];time=tl(s)}
-return{id:it.id,cal:c[0],sport:c[0]==='more'?'Sport':c[1],title:title||raw,place:it.location?loc[loc.length-1].trim():'',allDay:allDay,start:s,end:en,days:days,time:time,
+return{id:it.id,cal:c[0],sport:c[0]==='more'?'Sport':c[1],title:title||raw,place:placeOf(it.location),allDay:allDay,start:s,end:en,days:days,time:time,
 sortKey:allDay?(time==='All day'?'z':time):'a'+s}})}).catch(function(){return[]})
 })).then(function(all){
 var seen={};
